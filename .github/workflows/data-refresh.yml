@@ -1,0 +1,40 @@
+name: Data Pipeline Validation & Scheduled Check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+
+jobs:
+  validate-and-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pandas pyarrow
+      - name: Run pipeline quality and loader unit tests
+        run: python -m unittest discover -s data-pipeline/tests -p "test_*.py" -v
+      - name: Generate reproducible Parquet fixture snapshot
+        run: |
+          PYTHONPATH=data-pipeline/src python -c "
+          from pathlib import Path
+          from auction_pipeline.sources.cricsheet.importer import InMemoryCricsheetStore, parse_people_register
+          from auction_pipeline.statistics.aggregator import aggregate_career_stats
+          from auction_pipeline.validation.quality_checks import validate_contributions
+          from auction_pipeline.jobs.export_parquet import export_parquet_snapshot
+
+          fixtures = Path('data-pipeline/tests/fixtures')
+          reg = parse_people_register(fixtures / 'people.csv', fixtures / 'names.csv')
+          store = InMemoryCricsheetStore(reg)
+          store.import_matches(sorted(fixtures.glob('*.json')))
+          report = validate_contributions(store.contributions)
+          assert report.passed, f'Validation failed: {report.issues}'
+          summaries = [aggregate_career_stats(pid, fmt, store.contributions) for pid, fmt in sorted({(c.player_id, c.format_code) for c in store.contributions})]
+          export_parquet_snapshot(Path('data-pipeline/processed'), summaries, store.provenance_records, report)
+          "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cricsheet-parquet-snapshot
+          path: data-pipeline/processed/

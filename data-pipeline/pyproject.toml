@@ -1,0 +1,12 @@
+[project]
+name = "auction-arena-pipeline"
+version = "0.1.0"
+description = "Provenance-tracked cricket data ingestion, identity resolution, and statistics engine for Auction Arena."
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

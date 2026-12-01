@@ -1,0 +1,20 @@
+{
+  "name": "auction-arena",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Responsive real-time private cricket player auction platform with provenance-tracked data pipeline.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:packages": "npm --workspace @auction-arena/shared run build && npm --workspace @auction-arena/auction-engine run build",
+    "test:engine": "npm --workspace @auction-arena/auction-engine test",
+    "test:server": "npm --workspace @auction-arena/server test",
+    "typecheck": "npm --workspace @auction-arena/shared run typecheck && npm --workspace @auction-arena/auction-engine run typecheck && npm --workspace @auction-arena/server run typecheck",
+    "prisma:generate": "npx prisma generate --schema prisma/schema.prisma",
+    "prisma:migrate": "npx prisma migrate deploy --schema prisma/schema.prisma",
+    "prisma:seed": "npx tsx --env-file=.env prisma/seed.ts",
+    "prisma:validate": "npx prisma validate --schema prisma/schema.prisma"
+  }
+}

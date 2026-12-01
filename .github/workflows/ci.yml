@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web-and-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npm run prisma:validate
+        env:
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/auction_arena?schema=public"
+      - run: npm run build:packages
+      - run: npm run typecheck
+      - run: npm run test:engine
+      - run: npm run test:server
+      - run: npm --workspace @auction-arena/web run typecheck
+      - run: npm --workspace @auction-arena/web run build
+
+  data-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pandas pyarrow
+      - run: python -m unittest discover -s data-pipeline/tests -p "test_*.py" -v

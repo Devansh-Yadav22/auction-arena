@@ -1,0 +1,127 @@
+{
+  "meta": {
+    "data_version": "1.1.0",
+    "created": "2024-06-15",
+    "revision": 1
+  },
+  "info": {
+    "dates": ["2024-06-14"],
+    "event": {
+      "name": "Bilateral T20I Series"
+    },
+    "gender": "male",
+    "match_type": "T20",
+    "team_type": "international",
+    "teams": ["India", "Australia"],
+    "players": {
+      "India": ["V Kohli", "MS Dhoni", "JJ Bumrah"],
+      "Australia": ["SPD Smith", "MA Starc", "Unregistered Sub"]
+    },
+    "registry": {
+      "people": {
+        "V Kohli": "ba607b88",
+        "MS Dhoni": "a1b2c3d4",
+        "JJ Bumrah": "c07d1d11",
+        "SPD Smith": "f9e8d7c6",
+        "MA Starc": "d5c4b3a2"
+      }
+    },
+    "outcome": {
+      "winner": "India",
+      "by": { "runs": 10 }
+    }
+  },
+  "innings": [
+    {
+      "team": "India",
+      "overs": [
+        {
+          "over": 0,
+          "deliveries": [
+            {
+              "batter": "V Kohli",
+              "bowler": "MA Starc",
+              "non_striker": "MS Dhoni",
+              "runs": { "batter": 4, "extras": 0, "total": 4 }
+            },
+            {
+              "batter": "V Kohli",
+              "bowler": "MA Starc",
+              "non_striker": "MS Dhoni",
+              "extras": { "wides": 1 },
+              "runs": { "batter": 0, "extras": 1, "total": 1 }
+            },
+            {
+              "batter": "V Kohli",
+              "bowler": "MA Starc",
+              "non_striker": "MS Dhoni",
+              "extras": { "noballs": 1 },
+              "runs": { "batter": 6, "extras": 1, "total": 7 }
+            },
+            {
+              "batter": "V Kohli",
+              "bowler": "MA Starc",
+              "non_striker": "MS Dhoni",
+              "extras": { "legbyes": 2 },
+              "runs": { "batter": 0, "extras": 2, "total": 2 }
+            },
+            {
+              "batter": "V Kohli",
+              "bowler": "MA Starc",
+              "non_striker": "MS Dhoni",
+              "runs": { "batter": 0, "extras": 0, "total": 0 },
+              "wickets": [
+                {
+                  "player_out": "MS Dhoni",
+                  "kind": "run out",
+                  "fielders": [{ "name": "SPD Smith" }]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "team": "Australia",
+      "overs": [
+        {
+          "over": 0,
+          "deliveries": [
+            {
+              "batter": "SPD Smith",
+              "bowler": "JJ Bumrah",
+              "non_striker": "MA Starc",
+              "runs": { "batter": 1, "extras": 0, "total": 1 }
+            },
+            {
+              "batter": "MA Starc",
+              "bowler": "JJ Bumrah",
+              "non_striker": "SPD Smith",
+              "runs": { "batter": 0, "extras": 0, "total": 0 },
+              "wickets": [
+                {
+                  "player_out": "MA Starc",
+                  "kind": "caught and bowled"
+                }
+              ]
+            },
+            {
+              "batter": "SPD Smith",
+              "bowler": "JJ Bumrah",
+              "non_striker": "Unregistered Sub",
+              "runs": { "batter": 0, "extras": 0, "total": 0 },
+              "wickets": [
+                {
+                  "player_out": "SPD Smith",
+                  "kind": "stumped",
+                  "fielders": [{ "name": "MS Dhoni" }]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

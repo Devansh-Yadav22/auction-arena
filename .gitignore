@@ -1,0 +1,22 @@
+# Node / JS
+node_modules/
+.next/
+dist/
+dist-tests/
+build/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & local data artifacts
+.env
+.env.local
+data-pipeline/raw/
+data-pipeline/processed/
+*.duckdb
+*.parquet

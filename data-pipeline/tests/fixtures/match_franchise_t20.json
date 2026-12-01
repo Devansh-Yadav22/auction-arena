@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "data_version": "1.1.0",
+    "created": "2024-04-10",
+    "revision": 1
+  },
+  "info": {
+    "dates": ["2024-04-09"],
+    "event": {
+      "name": "Indian Premier League"
+    },
+    "gender": "male",
+    "match_type": "T20",
+    "team_type": "club",
+    "teams": ["RCB", "MI"],
+    "players": {
+      "RCB": ["V Kohli", "MS Dhoni"],
+      "MI": ["JJ Bumrah"]
+    },
+    "registry": {
+      "people": {
+        "V Kohli": "ba607b88",
+        "MS Dhoni": "a1b2c3d4",
+        "JJ Bumrah": "c07d1d11"
+      }
+    }
+  },
+  "innings": [
+    {
+      "team": "RCB",
+      "overs": [
+        {
+          "over": 0,
+          "deliveries": [
+            {
+              "batter": "V Kohli",
+              "bowler": "JJ Bumrah",
+              "non_striker": "MS Dhoni",
+              "runs": { "batter": 6, "extras": 0, "total": 6 }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

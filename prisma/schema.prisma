@@ -1,0 +1,777 @@
+// Auction Arena — Initial Prisma Schema Proposal (PostgreSQL)
+// Matches the modular monolith + provenance-first data pipeline design.
+// Refine competition/format enums or seed data once Phase 0 scope questions are confirmed.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum GenderCategory {
+  MEN
+  WOMEN
+  MIXED
+  UNKNOWN
+}
+
+enum InternationalStatus {
+  ACTIVE
+  RETIRED
+  PARTIAL_RETIRED
+  UNKNOWN
+}
+
+enum VerificationStatus {
+  VERIFIED
+  CROSS_CHECKED
+  UNVERIFIED
+  CONFLICTING
+  PARTIAL
+  UNAVAILABLE
+}
+
+enum CompletenessStatus {
+  COMPLETE
+  PARTIAL
+  UNKNOWN
+}
+
+enum MatchCoverageStatus {
+  COMPLETE
+  PARTIAL
+  UNAVAILABLE
+}
+
+enum PermissionDecision {
+  ALLOWED
+  DENIED
+  CONDITIONAL
+  UNKNOWN
+}
+
+enum ImagePermissionStatus {
+  APPROVED
+  PLACEHOLDER_ONLY
+  RESTRICTED
+  UNREVIEWED
+}
+
+enum IdentityReviewStatus {
+  PENDING
+  MERGED
+  SPLIT_NEW_PLAYER
+  REJECTED
+}
+
+enum ImportJobStatus {
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum PoolVisibility {
+  PRIVATE
+  SHARED
+}
+
+enum PoolSelectionMethod {
+  MANUAL
+  AUTOMATIC
+  AI_ASSISTED
+}
+
+enum RoomMemberRole {
+  HOST
+  CO_HOST
+  PARTICIPANT
+  SPECTATOR
+}
+
+enum AuctionMode {
+  HOST_CONTROLLED
+  AUTOMATED
+}
+
+enum AuctionStatus {
+  DRAFT
+  LOBBY
+  LIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum LotStatus {
+  PENDING
+  ACTIVE
+  SOLD
+  UNSOLD
+  SKIPPED
+}
+
+// ============================================================================
+// 1. TAXONOMY & MULTI-SPORT EXTENSIBILITY
+// ============================================================================
+
+model Sport {
+  id           String        @id @default(uuid()) @db.Uuid
+  code         String        @unique // e.g., "cricket"
+  name         String
+  createdAt    DateTime      @default(now())
+  roles        Role[]
+  formats      Format[]
+  competitions Competition[]
+  players      Player[]
+  auctions     Auction[]
+
+  @@map("sports")
+}
+
+model Country {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique // e.g., "IND", "AUS", "ENG"
+  name      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  players   Player[]
+
+  @@map("countries")
+}
+
+model Format {
+  id           String                  @id @default(uuid()) @db.Uuid
+  sportId      String                  @db.Uuid
+  code         String                  // e.g., "TEST", "ODI", "T20I", "FRANCHISE_T20", "DOMESTIC_FC"
+  name         String
+  category     String                  // e.g., "INTERNATIONAL", "FRANCHISE", "DOMESTIC"
+  sport        Sport                   @relation(fields: [sportId], references: [id])
+  playerRoles  PlayerRole[]
+  stats        PlayerStat[]
+  observations PlayerStatObservation[]
+  matchStats   PlayerMatchStat[]
+  pools        PlayerPool[]
+  auctions     Auction[]
+
+  @@unique([sportId, code])
+  @@map("formats")
+}
+
+model Competition {
+  id           String                  @id @default(uuid()) @db.Uuid
+  sportId      String                  @db.Uuid
+  code         String                  // e.g., "ICC_TEST", "IPL", "BBL"
+  name         String
+  level        String                  // "INTERNATIONAL", "FRANCHISE", "DOMESTIC"
+  sport        Sport                   @relation(fields: [sportId], references: [id])
+  stats        PlayerStat[]
+  observations PlayerStatObservation[]
+  matchStats   PlayerMatchStat[]
+
+  @@unique([sportId, code])
+  @@map("competitions")
+}
+
+model Role {
+  id          String       @id @default(uuid()) @db.Uuid
+  sportId     String       @db.Uuid
+  code        String       // e.g., "BATTER", "BOWLER", "ALL_ROUNDER", "WICKETKEEPER"
+  name        String
+  description String?
+  sport       Sport        @relation(fields: [sportId], references: [id])
+  players     Player[]
+  playerRoles PlayerRole[]
+
+  @@unique([sportId, code])
+  @@map("roles")
+}
+
+// ============================================================================
+// 2. PLAYER CATALOGUE & IDENTITY RESOLUTION
+// ============================================================================
+
+model Player {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  sportId             String                  @db.Uuid
+  canonicalName       String
+  displayName         String
+  dateOfBirth         DateTime?               @db.Date
+  countryId           String?                 @db.Uuid
+  genderCategory      GenderCategory          @default(UNKNOWN)
+  primaryRoleId       String                  @db.Uuid
+  secondaryTags       String[]                @default([])
+  battingStyle        String?
+  bowlingStyle        String?
+  internationalStatus InternationalStatus     @default(UNKNOWN)
+  playingStatusJson   Json?                   // Format/competition-level status details
+  roleReviewStatus    VerificationStatus      @default(UNVERIFIED)
+  profileNotes        String?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+
+  sport           Sport                   @relation(fields: [sportId], references: [id])
+  country         Country?                @relation(fields: [countryId], references: [id])
+  primaryRole     Role                    @relation(fields: [primaryRoleId], references: [id])
+  aliases         PlayerAlias[]
+  externalIds     PlayerExternalId[]
+  roleHistory     PlayerRole[]
+  images          PlayerImage[]
+  stats           PlayerStat[]
+  observations    PlayerStatObservation[]
+  matchStats      PlayerMatchStat[]
+  sourceRecords   SourceRecord[]
+  poolEntries     PlayerPoolPlayer[]
+  auctionSnapshot AuctionPlayerSnapshot[]
+
+  @@index([canonicalName])
+  @@index([primaryRoleId])
+  @@map("players")
+}
+
+model PlayerAlias {
+  id              String      @id @default(uuid()) @db.Uuid
+  playerId        String      @db.Uuid
+  alias           String
+  normalizedAlias String
+  sourceId        String?     @db.Uuid
+  aliasType       String?     // e.g., "SHORT_NAME", "SPELLING_VARIANT", "REGISTER_NAME"
+  createdAt       DateTime    @default(now())
+
+  player Player      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  source DataSource? @relation(fields: [sourceId], references: [id])
+
+  @@unique([playerId, normalizedAlias])
+  @@index([normalizedAlias])
+  @@map("player_aliases")
+}
+
+model PlayerExternalId {
+  id               String     @id @default(uuid()) @db.Uuid
+  playerId         String     @db.Uuid
+  sourceId         String     @db.Uuid
+  externalPlayerId String
+  externalName     String?
+  createdAt        DateTime   @default(now())
+
+  player Player     @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  source DataSource @relation(fields: [sourceId], references: [id])
+
+  @@unique([sourceId, externalPlayerId])
+  @@index([playerId])
+  @@map("player_external_ids")
+}
+
+model PlayerRole {
+  id             String             @id @default(uuid()) @db.Uuid
+  playerId       String             @db.Uuid
+  roleId         String             @db.Uuid
+  formatId       String?            @db.Uuid
+  isPrimary      Boolean            @default(false)
+  sourceId       String?            @db.Uuid
+  verifiedStatus VerificationStatus @default(UNVERIFIED)
+  validFrom      DateTime?          @db.Date
+  validTo        DateTime?          @db.Date
+
+  player Player      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  role   Role        @relation(fields: [roleId], references: [id])
+  format Format?     @relation(fields: [formatId], references: [id])
+  source DataSource? @relation(fields: [sourceId], references: [id])
+
+  @@index([playerId, isPrimary])
+  @@map("player_roles")
+}
+
+model PlayerImage {
+  id                    String                @id @default(uuid()) @db.Uuid
+  playerId              String                @db.Uuid
+  imageUrl              String
+  sourceId              String?               @db.Uuid
+  licenceName           String?
+  attributionText       String?
+  usagePermissionStatus ImagePermissionStatus @default(UNREVIEWED)
+  isPrimary             Boolean               @default(false)
+  createdAt             DateTime              @default(now())
+
+  player Player      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  source DataSource? @relation(fields: [sourceId], references: [id])
+
+  @@index([playerId])
+  @@map("player_images")
+}
+
+// ============================================================================
+// 3. DATA SOURCES, PROVENANCE & STATISTICS
+// ============================================================================
+
+model DataSource {
+  id                    String                  @id @default(uuid()) @db.Uuid
+  code                  String                  @unique // e.g., "cricsheet", "cricsheet_register"
+  name                  String
+  baseUrl               String?
+  sourceType            String                  // "OPEN_MATCH_DATA", "REGISTER", "SEED_REFERENCE"
+  licenceName           String?
+  licenceUrl            String?
+  attributionText       String?
+  usageNotes            String?
+  redistributionAllowed PermissionDecision      @default(UNKNOWN)
+  commercialUseAllowed  PermissionDecision      @default(UNKNOWN)
+  lastReviewedAt        DateTime?
+  createdAt             DateTime                @default(now())
+
+  importJobs   ImportJob[]
+  sourceRecs   SourceRecord[]
+  externalIds  PlayerExternalId[]
+  aliases      PlayerAlias[]
+  playerRoles  PlayerRole[]
+  images       PlayerImage[]
+  observations PlayerStatObservation[]
+  matchStats   PlayerMatchStat[]
+
+  @@map("data_sources")
+}
+
+model ImportJob {
+  id              String                  @id @default(uuid()) @db.Uuid
+  sourceId        String                  @db.Uuid
+  startedAt       DateTime                @default(now())
+  finishedAt      DateTime?
+  status          ImportJobStatus         @default(RUNNING)
+  recordsSeen     Int                     @default(0)
+  recordsInserted Int                     @default(0)
+  recordsUpdated  Int                     @default(0)
+  recordsRejected Int                     @default(0)
+  errorSummary    String?
+  codeVersion     String
+
+  source       DataSource              @relation(fields: [sourceId], references: [id])
+  sourceRecs   SourceRecord[]
+  observations PlayerStatObservation[]
+
+  @@index([sourceId, startedAt])
+  @@map("import_jobs")
+}
+
+model SourceRecord {
+  id                 String             @id @default(uuid()) @db.Uuid
+  sourceId           String             @db.Uuid
+  importJobId        String?            @db.Uuid
+  playerId           String?            @db.Uuid
+  externalRecordId   String
+  sourceRecordType   String             // "MATCH_JSON", "PEOPLE_CSV_ROW", "CAREER_BASELINE"
+  sourceUpdatedAt    DateTime?
+  retrievedAt        DateTime           @default(now())
+  coverageStart      DateTime?          @db.Date
+  coverageEnd        DateTime?          @db.Date
+  rawPayloadLocation String?
+  checksum           String
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  notes              String?
+
+  source        DataSource           @relation(fields: [sourceId], references: [id])
+  importJob     ImportJob?           @relation(fields: [importJobId], references: [id])
+  player        Player?              @relation(fields: [playerId], references: [id])
+  reviewEntries IdentityReviewItem[]
+
+  @@unique([sourceId, externalRecordId, checksum])
+  @@index([playerId])
+  @@map("source_records")
+}
+
+model IdentityReviewItem {
+  id                 String               @id @default(uuid()) @db.Uuid
+  sourceRecordId     String               @db.Uuid
+  rawName            String
+  candidatePlayerIds String[]             @default([])
+  matchSignalsJson   Json
+  status             IdentityReviewStatus @default(PENDING)
+  resolvedPlayerId   String?              @db.Uuid
+  reviewerNotes      String?
+  createdAt          DateTime             @default(now())
+  resolvedAt         DateTime?
+
+  sourceRecord SourceRecord @relation(fields: [sourceRecordId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("identity_review_queue")
+}
+
+model PlayerStatObservation {
+  id                 String             @id @default(uuid()) @db.Uuid
+  playerId           String             @db.Uuid
+  formatId           String             @db.Uuid
+  competitionId      String?            @db.Uuid
+  sourceId           String             @db.Uuid
+  importJobId        String?            @db.Uuid
+  baselineCutoffDate DateTime?          @db.Date
+  coverageStart      DateTime?          @db.Date
+  coverageEnd        DateTime?          @db.Date
+  statsJson          Json
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  observedAt         DateTime           @default(now())
+
+  player      Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  format      Format       @relation(fields: [formatId], references: [id])
+  competition Competition? @relation(fields: [competitionId], references: [id])
+  source      DataSource   @relation(fields: [sourceId], references: [id])
+  importJob   ImportJob?   @relation(fields: [importJobId], references: [id])
+
+  @@index([playerId, formatId, competitionId])
+  @@map("player_stat_observations")
+}
+
+model PlayerStat {
+  id                      String               @id @default(uuid()) @db.Uuid
+  playerId                String               @db.Uuid
+  formatId                String               @db.Uuid
+  competitionId           String?              @db.Uuid
+  matches                 Int                  @default(0)
+  innings                 Int                  @default(0)
+  notOuts                 Int                  @default(0)
+  runs                    Int                  @default(0)
+  highestScore            Int?
+  highestScoreNotOut      Boolean?
+  hundreds                Int                  @default(0)
+  fifties                 Int                  @default(0)
+  ducks                   Int                  @default(0)
+  ballsFaced              Int?
+  fours                   Int?
+  sixes                   Int?
+  ballsBowled             Int?
+  runsConceded            Int?
+  wickets                 Int                  @default(0)
+  bestBowlingWickets      Int?
+  bestBowlingRuns         Int?
+  fiveWickets             Int                  @default(0)
+  tenWickets              Int                  @default(0)
+  catches                 Int                  @default(0)
+  stumpings               Int                  @default(0)
+  runOuts                 Int?
+  careerStartDate         DateTime?            @db.Date
+  careerEndDate           DateTime?            @db.Date
+  baselineCutoffDate      DateTime?            @db.Date
+  careerTotalCompleteness CompletenessStatus   @default(UNKNOWN)
+  matchLevelCoverage      MatchCoverageStatus  @default(UNAVAILABLE)
+  verificationStatus      VerificationStatus   @default(UNVERIFIED)
+  calculationVersion      String
+  lastCalculatedAt        DateTime             @default(now())
+
+  player      Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  format      Format       @relation(fields: [formatId], references: [id])
+  competition Competition? @relation(fields: [competitionId], references: [id])
+
+  @@unique([playerId, formatId, competitionId])
+  @@map("player_stats")
+}
+
+model PlayerMatchStat {
+  id                 String             @id @default(uuid()) @db.Uuid
+  playerId           String             @db.Uuid
+  externalMatchId    String
+  matchDate          DateTime?          @db.Date
+  formatId           String             @db.Uuid
+  competitionId      String?            @db.Uuid
+  sourceId           String             @db.Uuid
+  battingStatsJson   Json?
+  bowlingStatsJson   Json?
+  fieldingStatsJson  Json?
+  coverageStatus     MatchCoverageStatus @default(COMPLETE)
+  createdAt          DateTime           @default(now())
+
+  player      Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  format      Format       @relation(fields: [formatId], references: [id])
+  competition Competition? @relation(fields: [competitionId], references: [id])
+  source      DataSource   @relation(fields: [sourceId], references: [id])
+
+  @@unique([playerId, externalMatchId, sourceId])
+  @@index([externalMatchId])
+  @@map("player_match_stats")
+}
+
+// ============================================================================
+// 4. REUSABLE PLAYER POOLS & IMMUTABLE SNAPSHOTS
+// ============================================================================
+
+model PlayerPool {
+  id              String              @id @default(uuid()) @db.Uuid
+  ownerUserId     String              @db.Uuid
+  name            String
+  description     String?
+  formatId        String              @db.Uuid
+  visibility      PoolVisibility      @default(PRIVATE)
+  selectionMethod PoolSelectionMethod @default(MANUAL)
+  rulesJson       Json?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  owner    User               @relation(fields: [ownerUserId], references: [id])
+  format   Format             @relation(fields: [formatId], references: [id])
+  players  PlayerPoolPlayer[]
+  auctions Auction[]
+
+  @@index([ownerUserId])
+  @@map("player_pools")
+}
+
+model PlayerPoolPlayer {
+  id           String   @id @default(uuid()) @db.Uuid
+  poolId       String   @db.Uuid
+  playerId     String   @db.Uuid
+  displayOrder Int
+  basePrice    BigInt
+  notes        String?
+  addedAt      DateTime @default(now())
+
+  pool   PlayerPool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  player Player     @relation(fields: [playerId], references: [id])
+
+  @@unique([poolId, playerId])
+  @@map("player_pool_players")
+}
+
+model AuctionPlayerSnapshot {
+  id                  String   @id @default(uuid()) @db.Uuid
+  auctionId           String   @db.Uuid
+  playerId            String   @db.Uuid
+  playerNameSnapshot  String
+  primaryRoleSnapshot String
+  countrySnapshot     String?
+  statsSnapshotJson   Json
+  basePriceSnapshot   BigInt
+  sourceSnapshotJson  Json
+  displayOrder        Int
+  createdAt           DateTime @default(now())
+
+  auction    Auction        @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  player     Player         @relation(fields: [playerId], references: [id])
+  auctionLot AuctionPlayer?
+
+  @@unique([auctionId, playerId])
+  @@index([auctionId, displayOrder])
+  @@map("auction_player_snapshots")
+}
+
+// ============================================================================
+// 5. LIVE AUCTION DOMAIN
+// ============================================================================
+
+model User {
+  id          String       @id @default(uuid()) @db.Uuid
+  displayName String
+  email       String?      @unique
+  guestToken  String?      @unique // Used for room-code guest session reconnection
+  isGuest     Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  hostedRooms  Room[]       @relation("RoomHost")
+  memberships  RoomMember[]
+  ownedPools   PlayerPool[]
+  ownedTeams   Team[]
+  bidsPlaced   Bid[]
+
+  @@map("users")
+}
+
+model Room {
+  id         String       @id @default(uuid()) @db.Uuid
+  roomCode   String       @unique
+  name       String
+  hostUserId String       @db.Uuid
+  isActive   Boolean      @default(true)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  host     User         @relation("RoomHost", fields: [hostUserId], references: [id])
+  members  RoomMember[]
+  auctions Auction[]
+
+  @@map("rooms")
+}
+
+model RoomMember {
+  id       String         @id @default(uuid()) @db.Uuid
+  roomId   String         @db.Uuid
+  userId   String         @db.Uuid
+  role     RoomMemberRole @default(PARTICIPANT)
+  joinedAt DateTime       @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@map("room_members")
+}
+
+model Auction {
+  id                 String        @id @default(uuid()) @db.Uuid
+  roomId             String        @db.Uuid
+  sportId            String        @db.Uuid
+  formatId           String        @db.Uuid
+  poolId             String?       @db.Uuid
+  name               String
+  mode               AuctionMode   @default(HOST_CONTROLLED)
+  status             AuctionStatus @default(DRAFT)
+  currentLotId       String?       @db.Uuid
+  lotEndsAtUtc       DateTime?
+  eventSequence      Int           @default(0)
+  poolLockedAt       DateTime?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  room      Room                    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sport     Sport                   @relation(fields: [sportId], references: [id])
+  format    Format                  @relation(fields: [formatId], references: [id])
+  pool      PlayerPool?             @relation(fields: [poolId], references: [id])
+  rules     AuctionRule?
+  teams     Team[]
+  snapshots AuctionPlayerSnapshot[]
+  lots      AuctionPlayer[]
+  events    AuctionEvent[]
+
+  @@index([roomId, status])
+  @@map("auctions")
+}
+
+model AuctionRule {
+  id                     String   @id @default(uuid()) @db.Uuid
+  auctionId              String   @unique @db.Uuid
+  startingPurse          BigInt
+  minSquadSize           Int
+  maxSquadSize           Int
+  roleQuotasJson         Json     // Map of primary role code -> { min, max }
+  defaultBasePrice       BigInt
+  bidIncrementRulesJson  Json     // Fixed or tiered increment schedule
+  minReservePerEmptySlot BigInt   @default(0)
+  timerSeconds           Int      @default(30)
+  antiSnipeExtendSeconds Int      @default(10)
+  antiSnipeWindowSeconds Int      @default(10)
+  allowSpectators        Boolean  @default(true)
+  preventInvalidRoleBids Boolean  @default(true)
+  enableBotBidders       Boolean  @default(false)
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+
+  @@map("auction_rules")
+}
+
+model Team {
+  id             String   @id @default(uuid()) @db.Uuid
+  auctionId      String   @db.Uuid
+  ownerUserId    String?  @db.Uuid
+  name           String
+  isBot          Boolean  @default(false)
+  botConfigJson  Json?    // Aggression/max-valuation weights for simulated bot teams
+  remainingPurse BigInt
+  createdAt      DateTime @default(now())
+
+  auction      Auction          @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  owner        User?            @relation(fields: [ownerUserId], references: [id])
+  bids         Bid[]
+  leadingLots  AuctionPlayer[]  @relation("HighestBidderTeam")
+  sales        Sale[]
+  squadEntries TeamSquadEntry[]
+
+  @@unique([auctionId, name])
+  @@map("teams")
+}
+
+model AuctionPlayer {
+  id                   String    @id @default(uuid()) @db.Uuid
+  auctionId            String    @db.Uuid
+  snapshotId           String    @unique @db.Uuid
+  lotOrder             Int
+  status               LotStatus @default(PENDING)
+  currentHighestBid    BigInt?
+  highestBidderTeamId  String?   @db.Uuid
+  version              Int       @default(0)
+
+  auction           Auction               @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  snapshot          AuctionPlayerSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  highestBidderTeam Team?                 @relation("HighestBidderTeam", fields: [highestBidderTeamId], references: [id])
+  bids              Bid[]
+  sale              Sale?
+  unsoldRecord      UnsoldPlayer?
+
+  @@index([auctionId, lotOrder])
+  @@map("auction_players")
+}
+
+model Bid {
+  id              String   @id @default(uuid()) @db.Uuid
+  auctionPlayerId String   @db.Uuid
+  teamId          String   @db.Uuid
+  userId          String   @db.Uuid
+  amount          BigInt
+  clientRequestId String
+  createdAt       DateTime @default(now())
+
+  auctionPlayer AuctionPlayer @relation(fields: [auctionPlayerId], references: [id], onDelete: Cascade)
+  team          Team          @relation(fields: [teamId], references: [id])
+  user          User          @relation(fields: [userId], references: [id])
+
+  @@unique([auctionPlayerId, clientRequestId])
+  @@index([auctionPlayerId, amount])
+  @@map("bids")
+}
+
+model Sale {
+  id              String   @id @default(uuid()) @db.Uuid
+  auctionPlayerId String   @unique @db.Uuid
+  teamId          String   @db.Uuid
+  finalPrice      BigInt
+  soldAt          DateTime @default(now())
+
+  auctionPlayer AuctionPlayer   @relation(fields: [auctionPlayerId], references: [id], onDelete: Cascade)
+  team          Team            @relation(fields: [teamId], references: [id])
+  squadEntry    TeamSquadEntry?
+
+  @@map("sales")
+}
+
+model UnsoldPlayer {
+  id              String   @id @default(uuid()) @db.Uuid
+  auctionPlayerId String   @unique @db.Uuid
+  reason          String?
+  markedAt        DateTime @default(now())
+
+  auctionPlayer AuctionPlayer @relation(fields: [auctionPlayerId], references: [id], onDelete: Cascade)
+
+  @@map("unsold_players")
+}
+
+model TeamSquadEntry {
+  id         String   @id @default(uuid()) @db.Uuid
+  teamId     String   @db.Uuid
+  saleId     String   @unique @db.Uuid
+  acquiredAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([teamId])
+  @@map("team_squads")
+}
+
+model AuctionEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  auctionId      String   @db.Uuid
+  sequenceNumber Int
+  eventType      String
+  payloadJson    Json
+  createdAt      DateTime @default(now())
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+
+  @@unique([auctionId, sequenceNumber])
+  @@map("auction_events")
+}
