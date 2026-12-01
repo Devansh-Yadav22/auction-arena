@@ -16,7 +16,6 @@ import {
   type PoolSelectionStrategy,
   type RoomMemberRole,
 } from "@auction-arena/shared";
-import { BrandLogo } from "./BrandLogo";
 import { LiveAuctionRoom } from "./LiveAuctionRoom";
 
 export interface GuestSession {
@@ -78,14 +77,6 @@ const ERA_QUICK_PRESETS = [
   { label: "2000s", start: "2000", end: "2009" },
   { label: "Pre-2000", start: "1970", end: "1999" },
 ] as const;
-
-const AVATAR_COLORS = [
-  "bg-[#0F172A] text-white",
-  "bg-[#4F75E8] text-white",
-  "bg-purple-600 text-white",
-  "bg-emerald-600 text-white",
-  "bg-amber-500 text-slate-950",
-];
 
 export function RoomWorkspace({
   apiUrl,
@@ -615,33 +606,36 @@ export function RoomWorkspace({
     POOL_PRESET_DEFINITIONS[0];
 
   return (
-    <div className="min-h-screen bg-[#F4F6FB] text-slate-900">
-      <div className="mx-auto flex min-h-screen max-w-7xl flex-col md:flex-row">
-        {/* Midnight Navy Sidebar */}
-        <aside className="no-print flex w-full flex-col justify-between bg-[#0F172A] p-5 text-slate-200 md:w-64 md:shrink-0">
+    <div className="min-h-screen bg-[#E9ECEF] text-[#14171A]">
+      <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col md:flex-row">
+        {/* High-contrast Editorial Sidebar */}
+        <aside className="no-print flex w-full flex-col justify-between border-b-2 border-[#14171A] bg-[#14171A] p-5 text-white md:w-64 md:shrink-0 md:border-b-0 md:border-r-2">
           <div>
-            <div className="px-2 py-2">
-              <BrandLogo variant="dark" />
+            <div className="border-b border-white/20 px-1 pb-3">
+              <div className="font-display text-[26px] leading-none tracking-tight text-white">
+                Auction Arena
+              </div>
+              <div className="mt-1 text-xs text-[#C9CED3]">Room {session.roomCode}</div>
             </div>
 
-            <nav className="mt-6 flex gap-2 overflow-x-auto md:flex-col md:gap-1.5">
+            <nav className="mt-5 flex gap-2 overflow-x-auto md:flex-col md:gap-1.5">
               {(
                 [
-                  ["lobby", "Room Lobby"],
-                  ["configure", "Configure Game"],
-                  ["pools", "Customise Pool"],
-                  ["sync", "Data & Sync"],
-                  ["reviews", `Identity Review (${reviews.length})`],
+                  ["lobby", "Room lobby"],
+                  ["configure", "Configure game"],
+                  ["pools", "Customise pool"],
+                  ["sync", "Data & sync"],
+                  ["reviews", `Identity review (${reviews.length})`],
                 ] as const
               ).map(([key, label]) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  className={`whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                  className={`whitespace-nowrap rounded-[4px] border-2 px-3.5 py-2.5 text-left text-sm font-semibold transition ${
                     tab === key
-                      ? "bg-[#F5E9D3] text-[#0F172A] shadow-sm"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      ? "border-[#14171A] bg-[#C8102E] text-white"
+                      : "border-transparent text-[#C9CED3] hover:border-white/20 hover:bg-white/10 hover:text-white"
                   }`}
                 >
                   {label}
@@ -650,16 +644,16 @@ export function RoomWorkspace({
             </nav>
           </div>
 
-          <div className="mt-6 flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/5 p-3">
+          <div className="mt-6 flex items-center justify-between gap-2 rounded-[4px] border border-white/20 bg-white/5 p-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#4F75E8] text-xs font-bold text-white">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] bg-[#C8102E] text-xs font-bold text-white">
                 {session.displayName.slice(0, 1).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-white">
+                <div className="truncate text-sm font-semibold text-white">
                   {session.displayName}
                 </div>
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                <div className="text-[11px] uppercase tracking-wider text-[#C9CED3]">
                   {session.role}
                 </div>
               </div>
@@ -667,42 +661,37 @@ export function RoomWorkspace({
             <button
               type="button"
               onClick={onLeave}
-              className="rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:bg-white/10"
+              className="rounded-[4px] border border-white/30 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/10"
             >
               Exit
             </button>
           </div>
         </aside>
 
-        {/* Main Light Editorial Workspace */}
-        <main className="flex-1 p-4 sm:p-8">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+        {/* Main Editorial Workspace */}
+        <main className="flex-1 p-5 sm:p-8">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#14171A] pb-4">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={onLeave}
-                className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+                className="aa-btn-secondary !h-[38px]"
               >
                 ← Back
               </button>
-              <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
-                Room: <span className="font-mono">{session.roomCode}</span>
-                <span className="ml-2 text-sm font-normal text-slate-500">
-                  ({session.roomName})
-                </span>
+              <h1 className="font-display text-[32px] leading-none text-[#14171A]">
+                {session.roomName}
               </h1>
+              <span className="aa-tag">Room {session.roomCode}</span>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 shadow-sm">
-                Code: <strong className="font-mono text-slate-900">{session.roomCode}</strong>
-              </span>
               <button
                 type="button"
                 onClick={() => void handleCopyRoomCode()}
-                className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
+                className="aa-btn-secondary !h-[38px]"
               >
-                {copiedCode ? "Copied!" : "Share"}
+                {copiedCode ? "Code copied" : "Copy room code"}
               </button>
             </div>
           </div>
@@ -710,167 +699,156 @@ export function RoomWorkspace({
           {error && (
             <div
               role="alert"
-              className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+              className="mb-5 rounded-[4px] border-2 border-[#C8102E] bg-[#FFF5F5] px-4 py-3 text-sm font-semibold text-[#C8102E]"
             >
               {error}
             </div>
           )}
           {message && (
-            <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <div className="mb-5 rounded-[4px] border-2 border-[#1F6B3A] bg-[#F2FBF5] px-4 py-3 text-sm font-semibold text-[#1F6B3A]">
               {message}
             </div>
           )}
 
-          {/* TAB 1: ROOM LOBBY (Matches Middle-Left Mockup) */}
+          {/* TAB 1: ROOM LOBBY */}
           {tab === "lobby" && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-                {/* Dark Trophy Banner */}
-                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#314B86] p-7 text-white shadow-lg lg:col-span-2">
-                  <div className="flex flex-wrap items-center gap-6">
-                    <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white/10 text-4xl shadow-inner">
-                      🏆
-                    </div>
-                    <div>
-                      <h2 className="text-2xl font-bold">Ready for Auction?</h2>
-                      <p className="mt-1 text-sm text-slate-300">
-                        Invite your friends using room code{" "}
-                        <span className="font-mono font-semibold text-amber-300">
-                          {session.roomCode}
-                        </span>{" "}
-                        and start bidding.
-                      </p>
-                      <div className="mt-4 flex flex-wrap gap-3">
-                        {latestAuction ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDismissedAuctionId(null);
-                              setActiveAuctionId(latestAuction.auctionId);
-                            }}
-                            className="rounded-full bg-[#F5E9D3] px-5 py-2.5 text-xs font-bold text-[#0F172A] shadow transition hover:bg-[#efe0c4]"
-                          >
-                            {latestAuction.status === "COMPLETED"
-                              ? "View Auction Results →"
-                              : "Enter Live Auction →"}
-                          </button>
-                        ) : null}
-                        {isHost && (
-                          <button
-                            type="button"
-                            onClick={() => setTab("configure")}
-                            className="rounded-full border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/20"
-                          >
-                            {latestAuction ? "Create New Auction →" : "Configure & Start Auction →"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                <div className="aa-card flex flex-col justify-between bg-white lg:col-span-2">
+                  <div>
+                    <span className="aa-tag">Room lobby</span>
+                    <h2 className="font-display mt-3 text-[40px] leading-none text-[#14171A]">
+                      Ready for auction
+                    </h2>
+                    <p className="mt-2 max-w-xl text-base text-[#2B3036]">
+                      Share code{" "}
+                      <strong className="font-semibold tracking-wider text-[#14171A]">
+                        {session.roomCode}
+                      </strong>{" "}
+                      with your friends. Every non-spectator member joins the player auction automatically when the host launches.
+                    </p>
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    {latestAuction ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDismissedAuctionId(null);
+                          setActiveAuctionId(latestAuction.auctionId);
+                        }}
+                        className="aa-btn-primary"
+                      >
+                        {latestAuction.status === "COMPLETED"
+                          ? "View auction results"
+                          : "Enter live auction"}
+                      </button>
+                    ) : null}
+                    {isHost && (
+                      <button
+                        type="button"
+                        onClick={() => setTab("configure")}
+                        className={latestAuction ? "aa-btn-secondary" : "aa-btn-primary"}
+                      >
+                        {latestAuction
+                          ? "Create new auction"
+                          : "Configure and start auction"}
+                      </button>
+                    )}
                   </div>
                 </div>
 
                 {/* Right Stats Cards */}
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-1">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="text-xs font-medium text-slate-500">Participants</div>
-                    <div className="mt-1 text-2xl font-bold text-slate-900">
+                  <div className="aa-card">
+                    <div className="aa-muted">Participants</div>
+                    <h2 className="font-display mt-1 text-[38px] leading-none">
                       {roomDetails?.members.length ?? 1}
-                    </div>
+                    </h2>
                   </div>
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="text-xs font-medium text-slate-500">Mode</div>
-                    <div className="mt-1 text-base font-bold text-slate-900">
-                      {auctionMode === "HOST_CONTROLLED" ? "Host-Controlled" : "Automated"}
-                    </div>
+                  <div className="aa-card">
+                    <div className="aa-muted">Auction mode</div>
+                    <h3 className="font-display mt-1 text-[26px] leading-none">
+                      {auctionMode === "HOST_CONTROLLED" ? "Host-controlled" : "Automated"}
+                    </h3>
                   </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
                 {/* Connected Players */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900">Connected Players</h3>
+                <div className="aa-card lg:col-span-2">
+                  <div className="flex items-center justify-between border-b border-[#C9CED3] pb-2.5">
+                    <h3 className="font-display text-[22px]">Connected participants</h3>
                     <button
                       type="button"
                       onClick={() => void refreshData()}
-                      className="text-xs font-semibold text-[#4F75E8] hover:underline"
+                      className="aa-btn-secondary !h-[34px] !px-3 !text-xs"
                     >
                       Refresh
                     </button>
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-5">
-                    {(roomDetails?.members ?? []).map((m, idx) => (
-                      <div key={m.userId} className="flex flex-col items-center text-center">
-                        <div
-                          className={`flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold shadow-sm ${
-                            AVATAR_COLORS[idx % AVATAR_COLORS.length]
-                          }`}
-                        >
-                          {m.displayName.slice(0, 1).toUpperCase()}
-                        </div>
-                        <div className="mt-1.5 text-xs font-semibold text-slate-900">
-                          {m.displayName}
-                        </div>
-                        <div className="text-[10px] text-slate-500">({m.role})</div>
-                      </div>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyRoomCode()}
-                      className="flex flex-col items-center text-center"
-                    >
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-dashed border-slate-300 text-lg text-slate-400 hover:border-[#4F75E8] hover:text-[#4F75E8]">
-                        +
-                      </div>
-                      <span className="mt-1.5 text-xs font-medium text-slate-500">
-                        Invite More
-                      </span>
-                    </button>
-                  </div>
+                  <table className="aa-table mt-2">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(roomDetails?.members ?? []).map((m) => (
+                        <tr key={m.userId}>
+                          <td className="font-semibold">{m.displayName}</td>
+                          <td>
+                            <span className="aa-tag">{m.role}</span>
+                          </td>
+                          <td className="text-[#1F6B3A] font-semibold">In room</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
 
                 {/* Share Room Code Card */}
-                <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm">
-                  <div className="text-xs font-semibold text-slate-500">Share Room Code</div>
-                  <div className="my-3 font-mono text-3xl font-extrabold tracking-widest text-slate-900">
+                <div className="aa-card flex flex-col justify-between text-center">
+                  <div className="aa-muted">Share room code</div>
+                  <div className="font-display my-3 text-[48px] leading-none tracking-[4px] text-[#14171A]">
                     {session.roomCode}
                   </div>
                   <button
                     type="button"
                     onClick={() => void handleCopyRoomCode()}
-                    className="mx-auto rounded-full border border-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="aa-btn-secondary w-full"
                   >
-                    {copiedCode ? "Copied!" : "Copy Code"}
+                    {copiedCode ? "Copied code" : "Copy room code"}
                   </button>
                 </div>
               </div>
 
               {/* Room Auctions List */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 className="text-sm font-bold text-slate-900">Room Auctions</h3>
+              <div className="aa-card">
+                <h3 className="font-display text-[22px]">Room auctions</h3>
                 {(roomDetails?.auctions ?? []).length === 0 ? (
-                  <p className="mt-2 text-xs text-slate-500">
-                    No auctions created yet. Use &ldquo;Configure Game&rdquo; to select a pool
-                    preset and launch.
+                  <p className="aa-muted mt-2">
+                    No auctions created yet. Use Configure game to pick a pool preset and launch.
                   </p>
                 ) : (
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {roomDetails?.auctions.map((a) => (
                       <div
                         key={a.auctionId}
-                        className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+                        className="flex items-center justify-between rounded-[4px] border-2 border-[#14171A] bg-[#F8F9FA] p-3.5"
                       >
                         <div>
-                          <div className="text-sm font-bold text-slate-900">{a.name}</div>
-                          <div className="text-xs text-slate-500">
-                            {a.formatCode} • {a.mode} • {a.status}
+                          <div className="text-base font-bold text-[#14171A]">{a.name}</div>
+                          <div className="aa-muted">
+                            {a.formatCode} &nbsp;|&nbsp; {a.mode} &nbsp;|&nbsp; {a.status}
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveAuctionId(a.auctionId)}
-                          className="rounded-full bg-[#0F172A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                          className="aa-btn-primary !h-[38px] !px-4 !text-sm"
                         >
                           {a.status === "COMPLETED" ? "Results" : "Enter"}
                         </button>
@@ -892,8 +870,8 @@ export function RoomWorkspace({
               ) : (
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                   {/* Left: Basic Settings & Advanced Options */}
-                  <div className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-6">
-                    <h2 className="text-lg font-bold text-slate-900">Basic Settings</h2>
+                  <div className="aa-card space-y-5 lg:col-span-6">
+                    <h2 className="font-display text-[26px] leading-none text-[#14171A]">Basic settings</h2>
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-600">
@@ -1103,20 +1081,20 @@ export function RoomWorkspace({
                   </div>
 
                   {/* Right: Select Pool Preset + Pace/Spin/Role Counts */}
-                  <div className="flex flex-col justify-between space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-6">
+                  <div className="aa-card flex flex-col justify-between space-y-5 lg:col-span-6">
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
-                        <h2 className="text-lg font-bold text-slate-900">
-                          Select Pool Preset
+                        <h2 className="font-display text-[26px] leading-none text-[#14171A]">
+                          Select pool preset
                         </h2>
-                        <span className="rounded-md bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                        <span className="aa-tag">
                           Recommended
                         </span>
                       </div>
 
                       {/* Featured Preset Stadium Banner */}
-                      <div className="rounded-2xl bg-gradient-to-r from-[#0F172A] to-[#27407A] p-4 text-white">
-                        <div className="text-xs uppercase tracking-wider text-amber-300">
+                      <div className="rounded-[4px] border-2 border-[#14171A] bg-[#14171A] p-4 text-white">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-[#F59E0B]">
                           {activePresetMeta.formatCode} •{" "}
                           {selectionStrategy === "TOP_PERFORMERS"
                             ? "Top Ranked"
@@ -1527,9 +1505,9 @@ export function RoomWorkspace({
                     <button
                       type="button"
                       onClick={() => void handleCreateAuction()}
-                      className="w-full rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-bold text-white shadow transition hover:bg-slate-800"
+                      className="aa-btn-primary w-full"
                     >
-                      Lock Pool &amp; Launch Auction →
+                      Lock pool and launch auction
                     </button>
                   </div>
                 </div>

@@ -9,7 +9,6 @@ import {
   type RoomMemberRole,
 } from "@auction-arena/shared";
 import { AuctionResultsView } from "./AuctionResultsView";
-import { BrandLogo } from "./BrandLogo";
 
 interface LiveAuctionRoomProps {
   apiUrl: string;
@@ -28,18 +27,28 @@ interface BidHistoryEntry {
   teamName: string;
 }
 
+const FORMAT_BADGES = [
+  { code: "TEST", label: "Test" },
+  { code: "ODI", label: "ODI" },
+  { code: "T20I", label: "T20I" },
+  { code: "FRANCHISE_T20", label: "Franchise" },
+] as const;
+
 function formatClock(
   lotEndsAtUtc: string | null,
   clockOffsetMs: number,
   nowMs: number
 ): string {
-  if (!lotEndsAtUtc) return "00:00:00";
+  if (!lotEndsAtUtc) return "00:00";
   const serverNow = nowMs + clockOffsetMs;
   const totalSec = Math.max(0, Math.ceil((Date.parse(lotEndsAtUtc) - serverNow) / 1000));
-  const hrs = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+  const hrs = Math.floor(totalSec / 3600);
   const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
   const secs = String(totalSec % 60).padStart(2, "0");
-  return `${hrs}:${mins}:${secs}`;
+  if (hrs > 0) {
+    return `${String(hrs).padStart(2, "0")}:${mins}:${secs}`;
+  }
+  return `${mins}:${secs}`;
 }
 
 export function LiveAuctionRoom({
@@ -56,7 +65,6 @@ export function LiveAuctionRoom({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [statusError, setStatusError] = useState<string | null>(null);
   const [bidHistory, setBidHistory] = useState<BidHistoryEntry[]>([]);
-  const [stepperBid, setStepperBid] = useState<number>(0);
   const [customBidInput, setCustomBidInput] = useState<string>("");
   const [socketRef, setSocketRef] = useState<Socket | null>(null);
 
@@ -87,7 +95,6 @@ export function LiveAuctionRoom({
 
   useEffect(() => {
     if (nextRequiredBid > 0) {
-      setStepperBid(nextRequiredBid);
       setCustomBidInput(String(nextRequiredBid));
     }
   }, [nextRequiredBid, snapshot?.currentLot?.auctionPlayerId]);
@@ -267,7 +274,7 @@ export function LiveAuctionRoom({
     if (!socketRef || !snapshot?.currentLot || !myTeam) return;
     if (!Number.isInteger(amount) || amount < nextRequiredBid) {
       setStatusError(
-        `Custom bid must be a whole number >= minimum required bid (${nextRequiredBid}).`
+        `Bid must be a whole number >= minimum required bid (${nextRequiredBid}).`
       );
       return;
     }
@@ -281,9 +288,20 @@ export function LiveAuctionRoom({
     });
   }
 
+  function stepCustomBid(delta: number) {
+    if (!myTeam) return;
+    const currentVal = Number(customBidInput);
+    const base = Number.isFinite(currentVal) && currentVal > 0 ? currentVal : nextRequiredBid;
+    const nextVal = Math.max(
+      nextRequiredBid,
+      Math.min(myTeam.remainingPurse, Math.round(base + delta))
+    );
+    setCustomBidInput(String(nextVal));
+  }
+
   if (!snapshot) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0B1221] text-slate-300">
+      <div className="flex min-h-screen items-center justify-center bg-[#E9ECEF] text-[#4A5159]">
         Loading authoritative auction state...
       </div>
     );
@@ -291,60 +309,142 @@ export function LiveAuctionRoom({
 
   if (snapshot.status === "COMPLETED") {
     return (
-      <div className="min-h-screen bg-[#F4F6FB] p-4 sm:p-8">
-        <div className="mx-auto max-w-6xl space-y-6">
-          <div className="no-print flex items-center justify-between">
-            <BrandLogo variant="light" />
+      <div className="min-h-screen bg-[#E9ECEF] px-4 py-6 text-[#14171A] lg:px-12 lg:py-8">
+        <div className="mx-auto max-w-[1280px] space-y-6">
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#14171A] pb-4">
+            <h3 className="font-display text-[26px] leading-none">Auction Arena</h3>
             <button
               type="button"
               onClick={onExit}
-              className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
+              className="aa-btn-secondary !h-[40px]"
             >
-              ← Back to Room Lobby
+              Back to room lobby
             </button>
           </div>
-          <AuctionResultsView apiUrl={apiUrl} auctionId={auctionId} />
+          <AuctionResultsView apiUrl={API_URL_FALLBACK(apiUrl)} auctionId={auctionId} />
         </div>
       </div>
     );
   }
 
+  const lot = snapshot.currentLot;
   const leadingTeamName =
-    snapshot.teams.find((t) => t.teamId === snapshot.currentLot?.highestBidderTeamId)
-      ?.name ?? "No bids yet";
+    snapshot.teams.find((t) => t.teamId === lot?.highestBidderTeamId)?.name ??
+    "No bids yet";
+
+  const activeFormatCode = String(lot?.statsSnapshot?.formatCode ?? "");
+  const completenessLabel = String(lot?.statsSnapshot?.completeness ?? "PARTIAL");
+  const currentLotOrder =
+    (snapshot.completedLots ?? 0) + (lot && lot.status === "ACTIVE" ? 1 : 0);
+
+  const initials = (lot?.playerName ?? "?")
+    .split(" ")
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  const mySquad = myTeam?.squad ?? [];
 
   return (
-    <div className="min-h-screen bg-[#0B1221] px-4 py-5 text-white sm:px-8">
-      <div className="mx-auto max-w-6xl space-y-5">
-        {/* Top Live Header (Matches Middle-Right Mockup) */}
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#111A2E] px-5 py-3.5 shadow-lg">
-          <div className="flex flex-wrap items-center gap-4">
-            <BrandLogo variant="dark" size="sm" />
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-3 py-1 text-xs font-bold text-rose-400">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
+    <div className="min-h-screen bg-[#E9ECEF] px-4 py-6 text-[#14171A] lg:px-8">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-5">
+        {/* Top Bar matching Mockup Page 2 */}
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#14171A] pb-4">
+          <div className="flex flex-wrap items-center gap-3.5">
+            <h3 className="font-display text-[26px] leading-none text-[#14171A]">
+              Auction Arena
+            </h3>
+            <span className="aa-tag">Room {roomCode}</span>
+            <span
+              className="aa-tag"
+              style={{
+                background: snapshot.status === "LIVE" ? "#C8102E" : "#14171A",
+                color: "#FFFFFF",
+              }}
+            >
               {snapshot.status}
             </span>
-            <span className="text-xs font-medium text-slate-300">
-              Room: <strong className="font-mono text-white">{roomCode}</strong>
-            </span>
-            <span className="text-xs text-slate-400">
-              Lot {snapshot.completedLots ?? 0}/{snapshot.totalLots ?? 0}
+            <span className="aa-muted">
+              Lot {currentLotOrder} of {snapshot.totalLots ?? 0}
             </span>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="text-right">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">
-                Time Left
-              </div>
-              <div className="font-mono text-lg font-bold text-rose-400">
-                {formatClock(snapshot.currentLot?.lotEndsAtUtc ?? null, clockOffsetMs, nowMs)}
-              </div>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {isHost && (
+              <>
+                {(snapshot.status === "LOBBY" || snapshot.status === "DRAFT") && (
+                  <button
+                    type="button"
+                    onClick={() => void sendHostControl("START")}
+                    className="aa-btn-primary !h-[42px]"
+                  >
+                    Start auction
+                  </button>
+                )}
+                {snapshot.status === "LIVE" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void sendHostControl("PAUSE")}
+                      className="aa-btn-secondary !h-[42px]"
+                    >
+                      Pause
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void sendHostControl("SETTLE_LOT")}
+                      className="aa-btn-secondary !h-[42px]"
+                    >
+                      Settle
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void sendHostControl("MARK_UNSOLD")}
+                      className="aa-btn-secondary !h-[42px]"
+                    >
+                      Mark unsold
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void sendHostControl("SKIP_LOT")}
+                      className="aa-btn-secondary !h-[42px]"
+                    >
+                      Skip
+                    </button>
+                  </>
+                )}
+                {snapshot.status === "PAUSED" && (
+                  <button
+                    type="button"
+                    onClick={() => void sendHostControl("RESUME")}
+                    className="aa-btn-primary !h-[42px]"
+                  >
+                    Resume
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "End this auction now and finalize results with current squads?"
+                      )
+                    ) {
+                      void sendHostControl("END_AUCTION");
+                    }
+                  }}
+                  className="aa-btn-dark !h-[42px]"
+                >
+                  End auction
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={onExit}
-              className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10"
+              className="aa-btn-secondary !h-[42px]"
             >
               Lobby
             </button>
@@ -354,333 +454,350 @@ export function LiveAuctionRoom({
         {statusError && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200"
+            className="rounded-[4px] border-2 border-[#C8102E] bg-[#FFF5F5] px-4 py-3 text-sm font-semibold text-[#C8102E]"
           >
             {statusError}
           </div>
         )}
 
-        {isHost && (
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[#111A2E] px-4 py-3">
-            <span className="mr-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-              Host Controls
-            </span>
-            {(snapshot.status === "LOBBY" || snapshot.status === "DRAFT") && (
-              <button
-                type="button"
-                onClick={() => void sendHostControl("START")}
-                className="rounded-xl bg-emerald-400 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-300"
-              >
-                Start Auction
-              </button>
-            )}
-            {snapshot.status === "LIVE" && (
+        {/* Main Stage Grid */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+          {/* Left Stage: Player Card + Bid Strip + My Current Squad */}
+          <div className="flex flex-col gap-5">
+            {lot ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => void sendHostControl("PAUSE")}
-                  className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
-                >
-                  Pause
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void sendHostControl("SETTLE_LOT")}
-                  className="rounded-xl bg-[#4F75E8] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-500"
-                >
-                  Sell / Settle Lot
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void sendHostControl("MARK_UNSOLD")}
-                  className="rounded-xl border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/10"
-                >
-                  Mark Unsold
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void sendHostControl("SKIP_LOT")}
-                  className="rounded-xl border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-slate-300 hover:bg-white/10"
-                >
-                  Skip Lot
-                </button>
-              </>
-            )}
-            {snapshot.status === "PAUSED" && (
-              <button
-                type="button"
-                onClick={() => void sendHostControl("RESUME")}
-                className="rounded-xl bg-emerald-400 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-300"
-              >
-                Resume Auction
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "End this auction now and finalize results with current squads?"
-                  )
-                ) {
-                  void sendHostControl("END_AUCTION");
-                }
-              }}
-              className="ml-auto rounded-xl border border-rose-400/50 bg-rose-500/20 px-3.5 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
-            >
-              End Auction
-            </button>
-          </div>
-        )}
-
-        {/* Main Stage + Bid History Timeline */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Player Card & Bidding Controls */}
-          <section className="rounded-3xl border border-white/10 bg-[#111A2E] p-6 shadow-xl lg:col-span-8">
-            {snapshot.currentLot ? (
-              <div className="space-y-6">
-                {snapshot.currentLot.isUnsoldReauction && (
-                  <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2.5 text-xs font-semibold text-amber-200">
-                    Unsold Batch Re-Auction — Only teams short of minimum squad (
-                    {snapshot.rules.minSquadSize}) can bid on these unsold players.
+                {lot.isUnsoldReauction && (
+                  <div className="rounded-[4px] border-2 border-[#14171A] bg-[#FFF8E6] px-4 py-3 text-sm font-semibold text-[#14171A]">
+                    Unsold batch re-auction — Only teams below the minimum squad size (
+                    {snapshot.rules.minSquadSize}) can bid in this round.
                   </div>
                 )}
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-12">
-                  {/* Neutral Stylized Player Avatar Card */}
-                  <div className="flex flex-col items-center justify-between rounded-2xl border border-white/10 bg-gradient-to-b from-[#1E2E52] to-[#0E172A] p-5 sm:col-span-5">
-                    <div className="flex w-full items-center justify-between text-[11px] font-semibold text-slate-300">
-                      <span>{snapshot.currentLot.primaryRole}</span>
-                      <span>
-                        {String(snapshot.currentLot.statsSnapshot?.formatCode ?? "")}
-                      </span>
+
+                {/* Player Feature Card matching Mockup Page 2 */}
+                <section className="aa-card flex flex-col gap-6 sm:flex-row">
+                  <div className="flex min-h-[190px] w-full shrink-0 flex-col items-center justify-center rounded-[2px] bg-[#14171A] p-4 text-white sm:w-[150px]">
+                    <h1 className="font-display text-[68px] leading-none">
+                      {initials}
+                    </h1>
+                    <span className="mt-2 text-center text-[13px] font-semibold uppercase tracking-[0.1em]">
+                      {lot.primaryRole.replace("_", " ")}
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-display text-[44px] leading-none text-[#14171A]">
+                      {lot.playerName}
+                    </h2>
+
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {lot.countryCode && <span className="aa-tag">{lot.countryCode}</span>}
+                      <span className="aa-tag">{lot.primaryRole}</span>
+                      <span className="aa-tag">Base {lot.basePrice}</span>
+                      <span className="aa-tag">Stats: {completenessLabel}</span>
                     </div>
-                    <div className="my-4 flex h-28 w-28 items-center justify-center rounded-full border-2 border-[#4F75E8]/50 bg-[#0B1221] text-3xl font-extrabold tracking-tight text-white shadow-inner">
-                      {snapshot.currentLot.playerName
-                        .split(" ")
-                        .map((part) => part[0])
-                        .slice(0, 2)
-                        .join("")}
+
+                    <div className="my-4 flex flex-wrap gap-2">
+                      {FORMAT_BADGES.map((fmt) => {
+                        const isActive = fmt.code === activeFormatCode;
+                        return (
+                          <span
+                            key={fmt.code}
+                            className={`inline-flex h-9 items-center rounded-[4px] border-2 border-[#14171A] px-3.5 text-sm font-semibold ${
+                              isActive
+                                ? "bg-[#C8102E] text-white"
+                                : "bg-white text-[#4A5159]"
+                            }`}
+                          >
+                            {fmt.label}
+                          </span>
+                        );
+                      })}
                     </div>
-                    <div className="w-full rounded-xl bg-black/30 px-3 py-2 text-center text-[11px] text-slate-300">
-                      M: {String(snapshot.currentLot.statsSnapshot?.matches ?? 0)} • R:{" "}
-                      {String(snapshot.currentLot.statsSnapshot?.runs ?? 0)} • W:{" "}
-                      {String(snapshot.currentLot.statsSnapshot?.wickets ?? 0)}
+
+                    <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+                      <div>
+                        <div className="aa-muted">Matches</div>
+                        <h3 className="font-display text-[32px] leading-tight">
+                          {Number(lot.statsSnapshot?.matches ?? 0).toLocaleString()}
+                        </h3>
+                      </div>
+                      <div>
+                        <div className="aa-muted">Innings</div>
+                        <h3 className="font-display text-[32px] leading-tight">
+                          {Number(lot.statsSnapshot?.innings ?? 0).toLocaleString()}
+                        </h3>
+                      </div>
+                      <div>
+                        <div className="aa-muted">Runs</div>
+                        <h3 className="font-display text-[32px] leading-tight">
+                          {Number(lot.statsSnapshot?.runs ?? 0).toLocaleString()}
+                        </h3>
+                      </div>
+                      <div>
+                        <div className="aa-muted">Wickets</div>
+                        <h3 className="font-display text-[32px] leading-tight">
+                          {Number(lot.statsSnapshot?.wickets ?? 0).toLocaleString()}
+                        </h3>
+                      </div>
+                    </div>
+
+                    <div className="aa-muted mt-3">
+                      Source: Cricsheet, Wikipedia. Stats{" "}
+                      {completenessLabel.toLowerCase()}.
+                    </div>
+                  </div>
+                </section>
+
+                {/* Bid Action Bar matching Mockup Page 2 */}
+                <section className="aa-card flex flex-wrap items-center gap-7 md:flex-nowrap">
+                  <div className="min-w-[150px] flex-1">
+                    <div className="aa-muted">Current bid</div>
+                    <h1 className="font-display text-[56px] leading-none sm:text-[64px]">
+                      {lot.currentHighestBid ?? "Opening"}
+                    </h1>
+                    <div className="aa-muted mt-1">
+                      {lot.highestBidderTeamId
+                        ? `Held by ${leadingTeamName}`
+                        : `Opening at base price ${lot.basePrice}`}
                     </div>
                   </div>
 
-                  {/* Player Info + Base / Current Bid / Leading Bidder */}
-                  <div className="flex flex-col justify-between space-y-4 sm:col-span-7">
-                    <div>
-                      <h2 className="text-3xl font-extrabold tracking-tight text-white">
-                        {snapshot.currentLot.playerName}
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-300">
-                        {snapshot.currentLot.primaryRole} • Coverage:{" "}
-                        <span className="text-amber-300">
-                          {String(
-                            snapshot.currentLot.statsSnapshot?.completeness ?? "PARTIAL"
-                          )}
+                  <div className="min-w-[110px] text-center">
+                    <div className="aa-muted">Time left</div>
+                    <h1 className="font-display text-[56px] leading-none text-[#C8102E] sm:text-[64px]">
+                      {formatClock(lot.lotEndsAtUtc, clockOffsetMs, nowMs)}
+                    </h1>
+                  </div>
+
+                  <div className="w-full md:w-[300px]">
+                    {userRole === "SPECTATOR" ? (
+                      <div className="rounded-[4px] border border-[#C9CED3] bg-[#F8F9FA] px-3 py-3 text-center text-sm text-[#4A5159]">
+                        Spectator mode — bidding is read-only.
+                      </div>
+                    ) : myTeam &&
+                      lot.isUnsoldReauction &&
+                      myTeam.squadCount >= snapshot.rules.minSquadSize ? (
+                      <div className="rounded-[4px] border border-[#1F6B3A] bg-[#F2FBF5] px-3 py-3 text-center text-sm font-medium text-[#1F6B3A]">
+                        Minimum squad met ({myTeam.squadCount}/
+                        {snapshot.rules.minSquadSize}). Unsold round is reserved for short
+                        teams.
+                      </div>
+                    ) : myTeam ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          submitBid(Number(customBidInput));
+                        }}
+                        className="flex flex-col gap-2.5"
+                      >
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={
+                              snapshot.status !== "LIVE" ||
+                              Number(customBidInput) <= nextRequiredBid
+                            }
+                            onClick={() => stepCustomBid(-incrementStep)}
+                            className="aa-btn-secondary w-12 shrink-0 !p-0 text-xl"
+                            aria-label="Decrease bid"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min={nextRequiredBid}
+                            max={myTeam.remainingPurse}
+                            step={1}
+                            value={customBidInput}
+                            onChange={(e) => setCustomBidInput(e.target.value)}
+                            aria-label="Your bid"
+                            className="aa-input text-center font-semibold"
+                          />
+                          <button
+                            type="button"
+                            disabled={
+                              snapshot.status !== "LIVE" ||
+                              Number(customBidInput) + incrementStep > myTeam.remainingPurse
+                            }
+                            onClick={() => stepCustomBid(incrementStep)}
+                            className="aa-btn-secondary w-12 shrink-0 !p-0 text-xl"
+                            aria-label="Increase bid"
+                          >
+                            +
+                          </button>
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={snapshot.status !== "LIVE"}
+                          className="aa-btn-primary w-full"
+                        >
+                          Place bid
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="rounded-[4px] border border-[#C9CED3] bg-[#F8F9FA] px-3 py-3 text-center text-sm text-[#4A5159]">
+                        You do not control a bidding team in this auction.
+                      </div>
+                    )}
+                  </div>
+                </section>
+              </>
+            ) : (
+              <section className="aa-card py-16 text-center">
+                <h2 className="font-display text-[32px]">Ready to begin</h2>
+                <p className="aa-muted mt-2">
+                  Waiting for the host to start the auction and reveal the first player lot.
+                </p>
+              </section>
+            )}
+
+            {/* Participant's Live Current Squad Panel (explicitly requested) */}
+            {myTeam && (
+              <section className="aa-card">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#C9CED3] pb-3">
+                  <div>
+                    <h3 className="font-display text-[24px] leading-none">
+                      Your current squad — {myTeam.name}
+                    </h3>
+                    <div className="aa-muted mt-1">
+                      Purse left: <strong className="text-[#14171A]">{myTeam.remainingPurse}</strong>{" "}
+                      &nbsp;|&nbsp; Squad:{" "}
+                      <strong className="text-[#14171A]">
+                        {myTeam.squadCount}/{snapshot.rules.maxSquadSize}
+                      </strong>{" "}
+                      (Min {snapshot.rules.minSquadSize})
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.entries(snapshot.rules.roleQuotas).map(([role, quota]) => {
+                      const count = myTeam.roleCounts[role] ?? 0;
+                      const met = count >= quota.min;
+                      return (
+                        <span
+                          key={role}
+                          className="aa-tag"
+                          style={
+                            met
+                              ? { borderColor: "#1F6B3A", color: "#1F6B3A" }
+                              : undefined
+                          }
+                        >
+                          {role}: {count}
+                          {quota.min > 0 ? `/${quota.min}` : ""}
                         </span>
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="rounded-2xl border border-white/10 bg-[#0B1221] p-4">
-                        <div className="text-xs text-slate-400">Base Price</div>
-                        <div className="mt-1 font-mono text-2xl font-bold text-white">
-                          {snapshot.currentLot.basePrice}
-                        </div>
-                      </div>
-                      <div className="rounded-2xl border border-lime-400/70 bg-lime-400/5 p-4 shadow-[0_0_24px_rgba(163,230,53,0.12)]">
-                        <div className="flex items-center justify-between text-xs text-lime-300">
-                          <span>Current Bid</span>
-                          <span>↗</span>
-                        </div>
-                        <div className="mt-1 font-mono text-2xl font-bold text-lime-300">
-                          {snapshot.currentLot.currentHighestBid ?? "Opening"}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0B1221] p-3.5">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white">
-                        {leadingTeamName.slice(0, 1).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="text-[11px] text-slate-400">Leading Bidder</div>
-                        <div className="text-sm font-semibold text-white">
-                          {leadingTeamName}
-                        </div>
-                      </div>
-                    </div>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* Bid Controls: - / + Stepper Pill + Custom Bid Amount Input */}
-                {userRole === "SPECTATOR" ? (
-                  <div className="rounded-2xl border border-white/10 bg-[#0B1221] px-4 py-3 text-center text-xs text-slate-400">
-                    Spectator mode: bidding controls are read-only.
-                  </div>
-                ) : myTeam &&
-                  snapshot.currentLot.isUnsoldReauction &&
-                  myTeam.squadCount >= snapshot.rules.minSquadSize ? (
-                  <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-center text-xs text-emerald-200">
-                    Your team ({myTeam.name}) already reached minimum squad size (
-                    {myTeam.squadCount}/{snapshot.rules.minSquadSize}). This unsold
-                    re-auction round is open only for teams still short of players.
-                  </div>
-                ) : myTeam ? (
-                  <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0B1221] p-4">
-                    {/* Primary Stepper Row (- | Bid Amount | +) */}
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        disabled={
-                          snapshot.status !== "LIVE" || stepperBid <= nextRequiredBid
-                        }
-                        onClick={() =>
-                          setStepperBid((prev) =>
-                            Math.max(nextRequiredBid, prev - incrementStep)
-                          )
-                        }
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-xl font-bold text-white hover:bg-white/10 disabled:opacity-40"
-                        aria-label="Decrease bid"
-                      >
-                        −
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={snapshot.status !== "LIVE"}
-                        onClick={() => submitBid(stepperBid)}
-                        className="h-12 flex-1 rounded-xl bg-[#F5E9D3] px-4 text-base font-extrabold text-[#0F172A] shadow transition hover:bg-[#ebd9b8] disabled:opacity-40"
-                      >
-                        Bid {stepperBid}
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={
-                          snapshot.status !== "LIVE" ||
-                          stepperBid + incrementStep > myTeam.remainingPurse
-                        }
-                        onClick={() =>
-                          setStepperBid((prev) =>
-                            Math.min(myTeam.remainingPurse, prev + incrementStep)
-                          )
-                        }
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-xl font-bold text-white hover:bg-white/10 disabled:opacity-40"
-                        aria-label="Increase bid"
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    {/* Custom Bid Amount Option */}
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        submitBid(Number(customBidInput));
-                      }}
-                      className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3"
-                    >
-                      <label className="text-xs font-medium text-slate-300">
-                        Custom Bid:
-                      </label>
-                      <input
-                        type="number"
-                        min={nextRequiredBid}
-                        max={myTeam.remainingPurse}
-                        value={customBidInput}
-                        onChange={(e) => setCustomBidInput(e.target.value)}
-                        placeholder={`Min ${nextRequiredBid}`}
-                        className="w-36 rounded-xl border border-white/15 bg-[#111A2E] px-3 py-2 font-mono text-sm text-white outline-none focus:border-lime-400"
-                      />
-                      <button
-                        type="submit"
-                        disabled={snapshot.status !== "LIVE"}
-                        className="rounded-xl bg-[#4F75E8] px-4 py-2 text-xs font-bold text-white transition hover:bg-blue-500 disabled:opacity-40"
-                      >
-                        Place Custom Bid
-                      </button>
-                      <span className="ml-auto text-xs text-slate-400">
-                        {myTeam.name} • Purse:{" "}
-                        <strong className="text-lime-300">{myTeam.remainingPurse}</strong>{" "}
-                        • Squad: {myTeam.squadCount}/{snapshot.rules.maxSquadSize}
-                      </span>
-                    </form>
-                  </div>
+                {mySquad.length === 0 ? (
+                  <p className="aa-muted pt-3">
+                    No players signed yet. Bought players will appear here immediately after each lot closes.
+                  </p>
                 ) : (
-                  <div className="rounded-2xl border border-white/10 bg-[#0B1221] px-4 py-3 text-xs text-slate-400">
-                    You do not own a team in this auction.
+                  <div className="mt-2 max-h-[240px] overflow-y-auto">
+                    <table className="aa-table">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Player</th>
+                          <th>Role</th>
+                          <th className="!text-right">Price</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {mySquad.map((player, index) => (
+                          <tr key={player.auctionPlayerId}>
+                            <td className="text-[#4A5159]">{index + 1}</td>
+                            <td className="font-semibold">{player.playerName}</td>
+                            <td>
+                              <span className="aa-tag">{player.primaryRole}</span>
+                            </td>
+                            <td className="!text-right font-semibold">
+                              {player.finalPrice}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
-              </div>
-            ) : (
-              <div className="py-12 text-center text-sm text-slate-400">
-                Waiting for host to start the auction and reveal the first lot.
-              </div>
+              </section>
             )}
-          </section>
+          </div>
 
-          {/* Right Rail: Bid History Timeline (Matches Middle-Right Mockup) */}
-          <aside className="rounded-3xl border border-white/10 bg-[#111A2E] p-5 shadow-xl lg:col-span-4">
-            <h3 className="text-sm font-bold text-white">Bid History</h3>
-            {bidHistory.length === 0 ? (
-              <p className="mt-4 text-xs text-slate-400">
-                No bids placed on this lot yet.
-              </p>
-            ) : (
-              <ol className="relative mt-4 space-y-4 border-l border-white/15 pl-5">
-                {bidHistory.map((item, idx) => (
-                  <li key={`${item.sequenceNumber}-${idx}`} className="relative">
-                    <span
-                      className={`absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full ${
-                        idx === 0
-                          ? "bg-lime-400 shadow-[0_0_8px_rgba(163,230,53,0.9)]"
-                          : "bg-slate-500"
-                      }`}
-                    />
-                    <div className="flex items-center justify-between text-xs">
-                      <span
-                        className={`font-mono font-bold ${
-                          idx === 0 ? "text-lime-300" : "text-slate-200"
-                        }`}
+          {/* Right Sidebar: Teams & Bids matching Mockup Page 2 */}
+          <aside className="flex flex-col gap-5">
+            <div className="aa-card">
+              <h3 className="font-display mb-1.5 text-[22px]">Teams</h3>
+              <table className="aa-table">
+                <thead>
+                  <tr>
+                    <th>Team</th>
+                    <th>Purse</th>
+                    <th>Squad</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {snapshot.teams.map((team) => {
+                    const isMine = team.ownerUserId === userId;
+                    return (
+                      <tr
+                        key={team.teamId}
+                        style={isMine ? { backgroundColor: "#F8F9FA" } : undefined}
                       >
-                        {item.amount}
-                      </span>
-                      <span className="text-slate-300">{item.teamName}</span>
+                        <td className="font-semibold">
+                          {team.name}
+                          {isMine ? " (You)" : ""}
+                          {team.isBot ? " (Bot)" : ""}
+                        </td>
+                        <td>{team.remainingPurse}</td>
+                        <td>
+                          {team.squadCount}/{snapshot.rules.maxSquadSize}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="aa-card flex-1">
+              <h3 className="font-display mb-2.5 text-[22px]">Bids</h3>
+              {bidHistory.length === 0 ? (
+                <div className="text-[15px] leading-relaxed">
+                  {lot ? (
+                    <span className="aa-muted">Opened at {lot.basePrice}</span>
+                  ) : (
+                    <span className="aa-muted">No active lot yet.</span>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-1.5 text-[15px] leading-relaxed">
+                  {bidHistory.map((item, idx) => (
+                    <div
+                      key={`${item.sequenceNumber}-${idx}`}
+                      className={`flex items-center justify-between ${
+                        idx === 0 ? "font-bold text-[#14171A]" : "text-[#2B3036]"
+                      }`}
+                    >
+                      <span>{item.teamName}</span>
+                      <span>{item.amount}</span>
                     </div>
-                  </li>
-                ))}
-              </ol>
-            )}
+                  ))}
+                  {lot && (
+                    <div className="aa-muted pt-1">Opened at {lot.basePrice}</div>
+                  )}
+                </div>
+              )}
+            </div>
           </aside>
         </div>
-
-        {/* Team Purses & Squads Strip */}
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {snapshot.teams.map((team) => (
-            <div
-              key={team.teamId}
-              className="rounded-2xl border border-white/10 bg-[#111A2E] p-4 text-xs"
-            >
-              <div className="flex items-center justify-between font-bold text-white">
-                <span>
-                  {team.name} {team.isBot ? "(Bot)" : ""}
-                </span>
-                <span className="font-mono text-lime-300">{team.remainingPurse}</span>
-              </div>
-              <div className="mt-1.5 text-slate-400">
-                Squad {team.squadCount}/{snapshot.rules.maxSquadSize} •{" "}
-                {Object.entries(team.roleCounts)
-                  .map(([r, c]) => `${r}:${c}`)
-                  .join(", ") || "Empty"}
-              </div>
-            </div>
-          ))}
-        </section>
       </div>
     </div>
   );
+}
+
+function API_URL_FALLBACK(url: string) {
+  return url || "http://localhost:4001";
 }

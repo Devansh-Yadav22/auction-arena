@@ -346,6 +346,10 @@ describe("End-to-end PostgreSQL lifecycle and results", () => {
           clientRequestId: "reauc-1",
         });
         const afterLot1 = await manager.controlAuction(auction.auctionId, host.userId, "SETTLE_LOT");
+        const hostAfterLot1 = afterLot1.snapshot.teams.find((t) => t.teamId === hostTeam.teamId);
+        assert.equal(hostAfterLot1?.squad?.length, 1);
+        assert.equal(hostAfterLot1?.squad?.[0]?.playerName, started.snapshot.currentLot?.playerName);
+        assert.equal(hostAfterLot1?.squad?.[0]?.finalPrice, 50);
 
         // Lot 2 -> Unsold in Round 1
         const afterLot2 = await manager.controlAuction(auction.auctionId, host.userId, "MARK_UNSOLD");

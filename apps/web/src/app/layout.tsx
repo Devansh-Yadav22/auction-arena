@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AuctionArena — Private Cricket Player Auctions",
+  title: "Auction Arena — Private Cricket Player Auctions",
   description:
-    "Create rooms, invite friends, curate all-time or modern player pools, and build dream cricket teams in real time.",
+    "Open a room, send friends the code, build a pool of real international and franchise players, and bid live.",
 };
 
 export default function RootLayout({
@@ -14,7 +14,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen bg-[#E9ECEF] text-[#14171A] antialiased">
+        {children}
+      </body>
     </html>
   );
 }

@@ -391,12 +391,19 @@ export class PrismaAuctionStore implements AuctionStore {
         teams: {
           include: {
             squadEntries: {
+              orderBy: { acquiredAt: "asc" },
               include: {
                 sale: {
                   include: {
                     auctionPlayer: {
                       include: {
-                        snapshot: { select: { primaryRoleSnapshot: true } },
+                        snapshot: {
+                          select: {
+                            playerId: true,
+                            playerNameSnapshot: true,
+                            primaryRoleSnapshot: true,
+                          },
+                        },
                       },
                     },
                   },
@@ -435,10 +442,18 @@ export class PrismaAuctionStore implements AuctionStore {
 
     const teams: AuthoritativeTeamState[] = auction.teams.map((team) => {
       const roleCounts: Record<string, number> = {};
-      for (const entry of team.squadEntries) {
-        const role = entry.sale.auctionPlayer.snapshot.primaryRoleSnapshot;
+      const squad = team.squadEntries.map((entry) => {
+        const snap = entry.sale.auctionPlayer.snapshot;
+        const role = snap.primaryRoleSnapshot;
         roleCounts[role] = (roleCounts[role] ?? 0) + 1;
-      }
+        return {
+          auctionPlayerId: entry.sale.auctionPlayerId,
+          playerId: snap.playerId,
+          playerName: snap.playerNameSnapshot,
+          primaryRole: role,
+          finalPrice: toSafeNumber(entry.sale.finalPrice),
+        };
+      });
       return {
         teamId: team.id,
         name: team.name,
@@ -447,6 +462,7 @@ export class PrismaAuctionStore implements AuctionStore {
         remainingPurse: toSafeNumber(team.remainingPurse),
         squadCount: team.squadEntries.length,
         roleCounts,
+        squad,
       };
     });
 
@@ -465,6 +481,7 @@ export class PrismaAuctionStore implements AuctionStore {
           playerId: activeLot.snapshot.playerId,
           playerName: activeLot.snapshot.playerNameSnapshot,
           primaryRole: activeLot.snapshot.primaryRoleSnapshot,
+          countryCode: activeLot.snapshot.countrySnapshot ?? null,
           basePrice: toSafeNumber(activeLot.snapshot.basePriceSnapshot),
           status: activeLot.status,
           currentHighestBid:

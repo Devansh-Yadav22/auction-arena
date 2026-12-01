@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { AuctionResultsView } from "@/components/AuctionResultsView";
-import { BrandLogo } from "@/components/BrandLogo";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4001";
 
@@ -12,15 +11,12 @@ export default async function ShareableResultsPage({
   const { auctionId } = await params;
 
   return (
-    <div className="min-h-screen bg-[#F4F6FB]">
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="min-h-screen bg-[#E9ECEF] text-[#14171A]">
+      <main className="mx-auto max-w-[1280px] px-6 py-8 lg:px-12">
         <div className="no-print mb-6 flex items-center justify-between">
-          <BrandLogo variant="light" />
-          <Link
-            href="/"
-            className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
-          >
-            ← Back to AuctionArena
+          <span className="font-display text-[26px] leading-none">Auction Arena</span>
+          <Link href="/" className="aa-btn-secondary inline-flex items-center">
+            Back to home
           </Link>
         </div>
         <AuctionResultsView apiUrl={API_URL} auctionId={auctionId} />

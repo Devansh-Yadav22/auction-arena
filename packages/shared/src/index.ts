@@ -366,6 +366,7 @@ export interface AuthoritativeLotState {
   playerId: string;
   playerName: string;
   primaryRole: string;
+  countryCode?: string | null;
   basePrice: number;
   status: "PENDING" | "ACTIVE" | "SOLD" | "UNSOLD" | "SKIPPED";
   currentHighestBid: number | null;
@@ -373,6 +374,14 @@ export interface AuthoritativeLotState {
   lotEndsAtUtc: string | null;
   isUnsoldReauction?: boolean;
   statsSnapshot?: Record<string, unknown>;
+}
+
+export interface TeamSquadMemberView {
+  auctionPlayerId: string;
+  playerId: string;
+  playerName: string;
+  primaryRole: string;
+  finalPrice: number;
 }
 
 export interface AuthoritativeTeamState {
@@ -383,6 +392,7 @@ export interface AuthoritativeTeamState {
   remainingPurse: number;
   squadCount: number;
   roleCounts: Record<string, number>;
+  squad?: TeamSquadMemberView[];
 }
 
 export interface AuthoritativeAuctionSnapshot {
